@@ -1,0 +1,27 @@
+{
+  "name": "express-auto-swagger-example",
+  "version": "1.0.0",
+  "description": "Example applications demonstrating express-auto-swagger usage",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "basic": "node app.js",
+    "advanced": "node advanced-example.js",
+    "minimal": "node minimal-example.js",
+    "dev": "nodemon app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "express-auto-swagger": "file:.."
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  },
+  "keywords": [
+    "express",
+    "swagger",
+    "openapi",
+    "example",
+    "documentation"
+  ]
+}
