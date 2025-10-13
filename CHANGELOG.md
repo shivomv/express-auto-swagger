@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2025-10-13
+
+### Added
+- **Express Router Support**: Now captures routes defined on Express Router instances
+- **Nested Router Support**: Handles nested routers and sub-routers
+- **Path Normalization**: Proper path combining for router-mounted routes
+- **Enhanced Route Tracking**: Better tracking of router-based route definitions
+
+### Features
+- Intercepts `express.Router()` constructor to track router creation
+- Captures routes defined on routers before they're mounted to the app
+- Automatically combines base paths with router paths (e.g., `/api/users` + `/profile` = `/api/users/profile`)
+- Supports nested routers and complex routing structures
+- Maintains backward compatibility with direct app routes
+
+### Technical Improvements
+- Added `normalizePath()` helper for proper path resolution
+- Enhanced error handling for router interception
+- Better support for complex Express.js applications using modular routing
+- Improved route deduplication and validation
+
 ## [1.0.1] - 2025-10-13
 
 ### Fixed

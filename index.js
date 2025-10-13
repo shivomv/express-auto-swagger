@@ -4,6 +4,27 @@
  */
 
 /**
+ * Helper function to normalize and combine paths
+ */
+function normalizePath(basePath, routePath) {
+    // Handle empty or root paths
+    if (!basePath || basePath === '/') basePath = '';
+    if (!routePath || routePath === '/') routePath = '/';
+    
+    // Remove trailing slashes except for root
+    basePath = basePath.replace(/\/$/, '');
+    if (routePath !== '/') {
+        routePath = routePath.replace(/\/$/, '');
+    }
+    
+    // Combine paths
+    const combined = basePath + routePath;
+    
+    // Ensure path starts with /
+    return combined.startsWith('/') ? combined : '/' + combined;
+}
+
+/**
  * Route registry to store discovered routes
  */
 class RouteRegistry {
@@ -63,20 +84,121 @@ class RouteRegistry {
 }
 
 /**
- * Route interceptor that wraps Express HTTP methods
+ * Route interceptor that wraps Express HTTP methods for both app and routers
  */
 function createRouteInterceptor(app, registry) {
     const httpMethods = ['get', 'post', 'put', 'delete', 'patch'];
     const originalMethods = {};
+    const originalRouterMethods = {};
 
-    // Store original methods
+    // Store original app methods
     httpMethods.forEach(method => {
         if (typeof app[method] === 'function') {
             originalMethods[method] = app[method].bind(app);
         }
     });
 
-    // Wrap each HTTP method
+    // Store original Router constructor and methods
+    const express = require('express');
+    const originalRouter = express.Router;
+    
+    // Wrap Router constructor to intercept router creation
+    express.Router = function(options) {
+        const router = originalRouter.call(this, options);
+        
+        // Initialize route tracking
+        router._autoSwaggerRoutes = [];
+        
+        // Intercept router methods
+        httpMethods.forEach(method => {
+            if (typeof router[method] === 'function') {
+                const originalRouterMethod = router[method].bind(router);
+                
+                router[method] = function(path, ...handlers) {
+                    try {
+                        // Register router routes with base path tracking
+                        if (typeof path === 'string' && path.trim()) {
+                            const shouldSkip = 
+                                path.includes('query parser') ||
+                                path.includes('json escape') ||
+                                path.includes('json replacer') ||
+                                path.includes('json spaces') ||
+                                path.includes('etag fn') ||
+                                path.includes('env') ||
+                                typeof path !== 'string' ||
+                                path.startsWith('*');
+                                
+                            if (!shouldSkip) {
+                                // Store route info for later processing when router is mounted
+                                router._autoSwaggerRoutes.push({
+                                    method: method,
+                                    path: path,
+                                    timestamp: Date.now()
+                                });
+                            }
+                        }
+                    } catch (error) {
+                        console.warn(`express-auto-swagger: Failed to register router route ${method.toUpperCase()} ${path}:`, error.message);
+                    }
+
+                    return originalRouterMethod(path, ...handlers);
+                };
+            }
+        });
+
+        // Also intercept router.use for nested routers
+        const originalRouterUse = router.use.bind(router);
+        router.use = function(path, ...middlewares) {
+            try {
+                middlewares.forEach(middleware => {
+                    if (middleware && middleware._autoSwaggerRoutes) {
+                        const basePath = typeof path === 'string' ? path : '';
+                        
+                        // Merge nested router routes
+                        middleware._autoSwaggerRoutes.forEach(route => {
+                            const fullPath = normalizePath(basePath, route.path);
+                            router._autoSwaggerRoutes.push({
+                                method: route.method,
+                                path: fullPath,
+                                timestamp: Date.now()
+                            });
+                        });
+                    }
+                });
+            } catch (error) {
+                console.warn('express-auto-swagger: Failed to process nested router:', error.message);
+            }
+
+            return originalRouterUse(path, ...middlewares);
+        };
+
+        return router;
+    };
+
+    // Store original app.use method to intercept router mounting
+    const originalUse = app.use.bind(app);
+    app.use = function(path, ...middlewares) {
+        try {
+            // Check if any middleware is a router with our tracked routes
+            middlewares.forEach(middleware => {
+                if (middleware && middleware._autoSwaggerRoutes) {
+                    const basePath = typeof path === 'string' ? path : '';
+                    
+                    // Register all routes from this router with the base path
+                    middleware._autoSwaggerRoutes.forEach(route => {
+                        const fullPath = normalizePath(basePath, route.path);
+                        registry.addRoute(route.method, fullPath);
+                    });
+                }
+            });
+        } catch (error) {
+            console.warn('express-auto-swagger: Failed to process router mounting:', error.message);
+        }
+
+        return originalUse(path, ...middlewares);
+    };
+
+    // Wrap each HTTP method on the main app
     httpMethods.forEach(method => {
         if (originalMethods[method]) {
             app[method] = function (path, ...handlers) {
@@ -121,7 +243,7 @@ function createRouteInterceptor(app, registry) {
         }
     });
 
-    return originalMethods;
+    return { originalMethods, originalRouterMethods };
 }
 
 /**
@@ -536,3 +658,4 @@ module.exports.generateOpenAPISpec = generateOpenAPISpec;
 module.exports.transformRoutesToPaths = transformRoutesToPaths;
 module.exports.createJsonEndpoint = createJsonEndpoint;
 module.exports.createSwaggerUIEndpoint = createSwaggerUIEndpoint;
+module.exports.normalizePath = normalizePath;

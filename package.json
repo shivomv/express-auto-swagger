@@ -1,6 +1,6 @@
 {
   "name": "express-auto-swagger",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Automatically generate OpenAPI 3.0 specifications and serve Swagger UI for Express.js applications with zero configuration",
   "main": "index.js",
   "scripts": {
@@ -20,6 +20,7 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "express-auto-swagger": "file:",
     "swagger-ui-express": "^5.0.0"
   },
   "devDependencies": {
@@ -46,7 +47,9 @@
   ],
   "jest": {
     "testEnvironment": "node",
-    "setupFilesAfterEnv": ["<rootDir>/test/setup.js"],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test/setup.js"
+    ],
     "collectCoverageFrom": [
       "index.js",
       "!node_modules/**"
