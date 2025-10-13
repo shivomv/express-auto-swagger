@@ -1,5 +1,5 @@
 const express = require('express');
-const autoSwagger = require('express-auto-swagger');
+const autoSwagger = require('../index.js');
 
 // Create Express application
 const app = express();

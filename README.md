@@ -2,7 +2,7 @@
 
 [![npm version](https://badge.fury.io/js/express-auto-swagger.svg)](https://badge.fury.io/js/express-auto-swagger)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js CI](https://github.com/username/express-auto-swagger/workflows/Node.js%20CI/badge.svg)](https://github.com/username/express-auto-swagger/actions)
+[![Node.js CI](https://github.com/shivomv/express-auto-swagger/workflows/Node.js%20CI/badge.svg)](https://github.com/shivomv/express-auto-swagger/actions)
 
 Automatically generate OpenAPI 3.0 specifications and serve Swagger UI for Express.js applications with **zero configuration**. Just like Swagger works in .NET, but for Node.js!
 
@@ -256,7 +256,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ```bash
 # Clone the repository
-git clone https://github.com/username/express-auto-swagger.git
+git clone https://github.com/shivomv/express-auto-swagger.git
 cd express-auto-swagger
 
 # Install dependencies
@@ -338,7 +338,7 @@ If you encounter issues:
 
 1. Check the [examples](./example/) directory for usage patterns
 2. Review the [test files](./test/) for expected behavior
-3. Search existing [GitHub issues](https://github.com/username/express-auto-swagger/issues)
+3. Search existing [GitHub issues](https://github.com/shivomv/express-auto-swagger/issues)
 4. Create a new issue with a minimal reproduction case
 
 ## 📄 License

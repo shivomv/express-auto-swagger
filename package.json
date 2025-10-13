@@ -16,7 +16,7 @@
     "automatic",
     "documentation"
   ],
-  "author": "",
+  "author": "shivomv",
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
@@ -32,12 +32,18 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/username/express-auto-swagger.git"
+    "url": "git+https://github.com/shivomv/express-auto-swagger.git"
   },
   "bugs": {
-    "url": "https://github.com/username/express-auto-swagger/issues"
+    "url": "https://github.com/shivomv/express-auto-swagger/issues"
   },
-  "homepage": "https://github.com/username/express-auto-swagger#readme",
+  "homepage": "https://github.com/shivomv/express-auto-swagger#readme",
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "jest": {
     "testEnvironment": "node",
     "setupFilesAfterEnv": ["<rootDir>/test/setup.js"],

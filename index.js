@@ -81,10 +81,25 @@ function createRouteInterceptor(app, registry) {
         if (originalMethods[method]) {
             app[method] = function (path, ...handlers) {
                 try {
-                    // Validate path parameter
+                    // Validate path parameter and filter out internal routes
                     if (typeof path === 'string' && path.trim()) {
-                        // Register the route in our registry
-                        registry.addRoute(method, path);
+                        // Skip internal Express routes and our own documentation routes
+                        const shouldSkip = 
+                            path.includes('query parser') ||
+                            path.includes('json escape') ||
+                            path.includes('json replacer') ||
+                            path.includes('json spaces') ||
+                            path.includes('etag fn') ||
+                            path.includes('env') ||
+                            path === config.docsPath ||
+                            path === config.jsonPath ||
+                            typeof path !== 'string' ||
+                            path.startsWith('*');
+                            
+                        if (!shouldSkip) {
+                            // Register the route in our registry
+                            registry.addRoute(method, path);
+                        }
                     } else if (path instanceof RegExp) {
                         // Handle regex paths - convert to string representation
                         registry.addRoute(method, path.toString());
