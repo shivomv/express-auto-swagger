@@ -86,7 +86,7 @@ class RouteRegistry {
 /**
  * Route interceptor that wraps Express HTTP methods for both app and routers
  */
-function createRouteInterceptor(app, registry) {
+function createRouteInterceptor(app, registry, config) {
     const httpMethods = ['get', 'post', 'put', 'delete', 'patch'];
     const originalMethods = {};
     const originalRouterMethods = {};
@@ -125,8 +125,17 @@ function createRouteInterceptor(app, registry) {
                                 path.includes('json spaces') ||
                                 path.includes('etag fn') ||
                                 path.includes('env') ||
+                                path.includes('trust proxy') ||
+                                path.includes('subdomain offset') ||
+                                path.includes('x-powered-by') ||
+                                path.includes('case sensitive routing') ||
+                                path.includes('strict routing') ||
+                                path.includes('view cache') ||
+                                path.includes('view engine') ||
+                                path.includes('views') ||
                                 typeof path !== 'string' ||
-                                path.startsWith('*');
+                                path.startsWith('*') ||
+                                path.endsWith(' fn');
                                 
                             if (!shouldSkip) {
                                 // Store route info for later processing when router is mounted
@@ -213,10 +222,19 @@ function createRouteInterceptor(app, registry) {
                             path.includes('json spaces') ||
                             path.includes('etag fn') ||
                             path.includes('env') ||
+                            path.includes('trust proxy') ||
+                            path.includes('subdomain offset') ||
+                            path.includes('x-powered-by') ||
+                            path.includes('case sensitive routing') ||
+                            path.includes('strict routing') ||
+                            path.includes('view cache') ||
+                            path.includes('view engine') ||
+                            path.includes('views') ||
                             path === config.docsPath ||
                             path === config.jsonPath ||
                             typeof path !== 'string' ||
-                            path.startsWith('*');
+                            path.startsWith('*') ||
+                            path.endsWith(' fn');
                             
                         if (!shouldSkip) {
                             // Register the route in our registry
@@ -639,7 +657,7 @@ function autoSwagger(app, options = {}) {
     createSwaggerUIEndpoint(app, config);
 
     // Set up route interception AFTER documentation endpoints are created
-    createRouteInterceptor(app, registry);
+    createRouteInterceptor(app, registry, config);
 
     // Return registry and config for advanced usage
     return {

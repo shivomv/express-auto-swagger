@@ -1,6 +1,6 @@
 {
   "name": "express-auto-swagger",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Automatically generate OpenAPI 3.0 specifications and serve Swagger UI for Express.js applications with zero configuration",
   "main": "index.js",
   "scripts": {
