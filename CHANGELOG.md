@@ -5,6 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2025-12-04
+
+### Added - Major Features
+- ✨ **Route Grouping**: Automatic grouping of routes by router with tags
+- ✨ **Model Support**: Auto-load model schemas from a directory
+- ✨ **Model Binding**: Bind models to routers for automatic schema generation
+- ✨ **Programmatic Models**: Add models programmatically with `addModel()`
+- ✨ **Direct Routes Support**: Full support for both app.get() and router-based routes
+- ✨ **Smart Schema Generation**: Automatic request/response schemas from models
+- ✨ **Response Schemas**: GET requests now include proper response schemas
+- ✨ **Custom Grouping**: Set custom group names for routers with `setGroup()`
+- 🔐 **Security Schemes**: JWT, API Key, Basic Auth, and OAuth2 support
+- 🌐 **Server Configuration**: Define multiple server URLs for different environments
+
+### Features
+- `modelsPath` option to auto-load models from a directory
+- `bindModel(router, modelName)` to associate a model with a router
+- `setGroup(router, groupName)` to set custom group names
+- `addModel(name, schema)` for programmatic model registration
+- `getRouteGroups()` to retrieve routes organized by group
+- Enhanced route metadata tracking (group, tags, model)
+- Automatic schema generation for POST, PUT, PATCH from models
+- Response schema generation for GET requests
+- Support for model references in schemas (`$ref`)
+- Tags in OpenAPI spec for better organization
+- `security` option for JWT/Bearer, API Key, Basic, and OAuth2 authentication
+- `servers` option to define multiple API server URLs
+- Swagger UI "Authorize" button for testing authenticated endpoints
+- Security schemes automatically added to OpenAPI components
+
+### Technical Improvements
+- Enhanced RouteRegistry with model storage
+- Route metadata includes group, routerPath, model, and tags
+- Improved route interception with model tracking
+- Better path extraction for automatic grouping
+- Components/schemas section in OpenAPI spec
+- Model loading from .js and .json files
+
+### Examples
+- Complete example demonstrating all features
+- User, Post, and Product model examples
+- Router-based routes with model binding
+- Direct app routes
+- Nested routers
+- Custom model registration
+
+### Breaking Changes
+- None - fully backward compatible with v1.x
+
 ## [1.1.1] - 2025-10-13
 
 ### Fixed
@@ -97,18 +146,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Future Releases
 
-### Planned Features for v1.1.0
-- Request/response schema detection
-- JSDoc comment integration
-- Custom OpenAPI extensions
-- Response status code detection
-- Request body schema inference
+### Planned Features for v2.1.0
+- JSDoc comment integration for enhanced documentation
+- Custom OpenAPI extensions support
+- Response status code detection from route handlers
+- TypeScript definitions (.d.ts files)
+- Mongoose schema integration
+- Sequelize model integration
 
-### Planned Features for v1.2.0
-- TypeScript definitions
-- Express 5.x support
+### Planned Features for v2.2.0
 - Custom middleware integration
 - Advanced filtering options
+- Security schemes (JWT, OAuth, API Key)
+- Rate limiting documentation
+- WebSocket endpoint support
 
 ---
 
@@ -124,4 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 7. Publish to NPM: `npm publish`
 
 ### Version History
+- v2.0.0: Major update with model support and route grouping
+- v1.1.1: Bug fixes for Express internal routes
+- v1.1.0: Express Router support
+- v1.0.1: Express 5.x peer dependency support
 - v1.0.0: Initial release with core functionality

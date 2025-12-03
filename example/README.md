@@ -1,236 +1,159 @@
-# express-auto-swagger Examples
+# Express Auto-Swagger Example
 
-This directory contains example applications demonstrating different usage patterns of express-auto-swagger.
+This example demonstrates a realistic Express.js application structure with:
+- **Separate Controllers** - Business logic in `controllers/`
+- **Separate Routes** - Route definitions in `routes/`
+- **Model Schemas** - OpenAPI schemas in `models/`
+- **Clean Setup** - Minimal configuration in main app file
 
-## Examples
+## Project Structure
 
-### 1. Basic Example (`app.js`)
-A comprehensive example showing typical REST API patterns with users and posts.
-
-**Features demonstrated:**
-- Default configuration
-- CRUD operations
-- Route parameters
-- Different HTTP methods (GET, POST, PUT, DELETE, PATCH)
-- Nested resources
-- Error handling
-- JSON responses
-
-**Run:**
-```bash
-npm start
-# or
-node app.js
 ```
-
-**Access:**
-- Server: http://localhost:3000
-- Documentation: http://localhost:3000/docs
-- OpenAPI JSON: http://localhost:3000/openapi.json
-
-### 2. Advanced Example (`advanced-example.js`)
-Shows advanced features and custom configuration options.
-
-**Features demonstrated:**
-- Custom configuration (title, version, paths)
-- API versioning with routers
-- Complex nested routes
-- Query parameters
-- Different response formats (JSON, XML, CSV)
-- Authentication endpoints
-- Dynamic route registration
-- Registry access for advanced usage
-
-**Run:**
-```bash
-node advanced-example.js
+example/
+├── controllers/          # Business logic
+│   ├── userController.js
+│   ├── postController.js
+│   └── authController.js
+├── routes/              # Route definitions
+│   ├── userRoutes.js
+│   ├── postRoutes.js
+│   └── authRoutes.js
+├── models/              # OpenAPI schemas
+│   ├── User.js
+│   └── Post.js
+└── realistic-app.js     # Main application file
 ```
-
-**Access:**
-- Server: http://localhost:3001
-- Documentation: http://localhost:3001/api-docs
-- OpenAPI JSON: http://localhost:3001/api/openapi.json
-
-### 3. Minimal Example (`minimal-example.js`)
-The simplest possible setup with just a few lines of code.
-
-**Features demonstrated:**
-- Minimal configuration
-- Basic routes
-- Zero-config setup
-
-**Run:**
-```bash
-node minimal-example.js
-```
-
-**Access:**
-- Server: http://localhost:3002
-- Documentation: http://localhost:3002/docs
-- OpenAPI JSON: http://localhost:3002/openapi.json
 
 ## Installation
 
-Before running the examples, make sure to install dependencies:
-
 ```bash
-# From the example directory
-npm install
-
-# Or from the root directory
+cd example
 npm install
 ```
 
-## Usage Patterns
+## Running the Example
 
-### Basic Usage
-```javascript
-const express = require('express');
-const autoSwagger = require('express-auto-swagger');
-
-const app = express();
-
-// Initialize with defaults
-autoSwagger(app);
-
-// Add your routes
-app.get('/users', (req, res) => res.json([]));
-
-app.listen(3000);
-```
-
-### Custom Configuration
-```javascript
-const express = require('express');
-const autoSwagger = require('express-auto-swagger');
-
-const app = express();
-
-// Initialize with custom options
-const result = autoSwagger(app, {
-    title: 'My API',
-    version: '1.0.0',
-    docsPath: '/api-docs',
-    jsonPath: '/spec.json'
-});
-
-// Access configuration and registry
-console.log('Config:', result.config);
-console.log('Routes:', result.getRoutes());
-
-app.listen(3000);
-```
-
-### Advanced Usage
-```javascript
-const express = require('express');
-const autoSwagger = require('express-auto-swagger');
-
-const app = express();
-
-// Initialize
-const swagger = autoSwagger(app, {
-    title: 'Advanced API',
-    version: '2.0.0'
-});
-
-// Add routes
-app.get('/users', handler);
-
-// Access registry for advanced features
-const routes = swagger.getRoutes();
-const spec = swagger.getSpec();
-
-// Add routes dynamically
-setTimeout(() => {
-    app.get('/dynamic', handler);
-    console.log('New route count:', swagger.getRoutes().length);
-}, 1000);
-
-app.listen(3000);
-```
-
-## Testing the Examples
-
-### Manual Testing
-1. Start any example server
-2. Visit the Swagger UI URL in your browser
-3. Try the interactive API documentation
-4. Make requests using the "Try it out" buttons
-
-### Using curl
 ```bash
-# Test basic endpoints
-curl http://localhost:3000/health
-curl http://localhost:3000/users
-curl -X POST http://localhost:3000/users -H "Content-Type: application/json" -d '{"name":"Test","email":"test@example.com"}'
-
-# Get OpenAPI specification
-curl http://localhost:3000/openapi.json
-
-# Test with parameters
-curl http://localhost:3000/users/1
-curl "http://localhost:3000/posts?userId=1"
+npm start
 ```
 
-### Using HTTPie
+Or directly:
+
 ```bash
-# Install HTTPie: pip install httpie
-
-# Test endpoints
-http GET localhost:3000/health
-http GET localhost:3000/users
-http POST localhost:3000/users name="Test User" email="test@example.com"
-
-# Get OpenAPI spec
-http GET localhost:3000/openapi.json
+node realistic-app.js
 ```
+
+## Access the API
+
+Once running, you can access:
+
+- **API Documentation**: http://localhost:3000/docs
+- **OpenAPI JSON**: http://localhost:3000/openapi.json
+- **API Root**: http://localhost:3000/
+
+## Available Endpoints
+
+### Users API (`/api/users`)
+- `GET /api/users` - Get all users
+- `POST /api/users` - Create new user
+- `GET /api/users/:id` - Get user by ID
+- `PUT /api/users/:id` - Update user
+- `PATCH /api/users/:id` - Partially update user
+- `DELETE /api/users/:id` - Delete user
+
+### Posts API (`/api/posts`)
+- `GET /api/posts` - Get all posts
+- `POST /api/posts` - Create new post
+- `GET /api/posts/:id` - Get post by ID
+- `PUT /api/posts/:id` - Update post
+- `DELETE /api/posts/:id` - Delete post
+
+### Authentication (`/auth`)
+- `POST /auth/login` - User login
+- `POST /auth/register` - User registration
+- `POST /auth/logout` - User logout
+
+### Health Check
+- `GET /health` - Health check endpoint
 
 ## Key Features Demonstrated
 
-1. **Zero Configuration**: Works out of the box with sensible defaults
-2. **Custom Configuration**: Title, version, and endpoint paths
-3. **Route Discovery**: Automatically captures all Express routes
-4. **Parameter Detection**: Extracts route parameters for documentation
-5. **Multiple HTTP Methods**: GET, POST, PUT, DELETE, PATCH support
-6. **Nested Routes**: Complex route patterns with multiple parameters
-7. **Dynamic Updates**: Routes added after initialization are captured
-8. **Error Handling**: Graceful handling of edge cases
-9. **Registry Access**: Advanced usage through returned object
-10. **Standards Compliance**: Valid OpenAPI 3.0 specifications
+### 1. Model Auto-Loading
+Models are automatically loaded from the `models/` directory:
 
-## Troubleshooting
+```javascript
+const swagger = autoSwagger(app, {
+    modelsPath: path.join(__dirname, 'models')
+});
+```
 
-### Common Issues
+### 2. Model Binding to Routers
+Bind models to routers for automatic schema generation:
 
-**Documentation not showing routes:**
-- Make sure routes are defined AFTER calling `autoSwagger()`
-- Check that the routes are actually being hit by making requests
+```javascript
+const userRoutes = require('./routes/userRoutes');
+swagger.bindModel(userRoutes, 'User');
+app.use('/api/users', userRoutes);
+```
 
-**Swagger UI not loading:**
-- Ensure `swagger-ui-express` is installed: `npm install swagger-ui-express`
-- Check the console for any error messages
+### 3. Automatic Route Grouping
+Routes are automatically grouped by their base path:
+- `/api/users` routes → "Users" group
+- `/api/posts` routes → "Posts" group
+- `/auth` routes → "Auth" group
 
-**Custom paths not working:**
-- Verify paths start with `/`
-- Ensure paths don't conflict with existing routes
+### 4. Controller Pattern
+Business logic is separated into controllers:
 
-**Routes not appearing in real-time:**
-- The OpenAPI JSON is generated dynamically on each request
-- Refresh the Swagger UI page to see new routes
+```javascript
+// routes/userRoutes.js
+router.get('/', userController.getAllUsers);
+router.post('/', userController.createUser);
 
-### Getting Help
+// controllers/userController.js
+exports.getAllUsers = (req, res) => {
+    // Business logic here
+};
+```
 
-If you encounter issues:
-1. Check the console output for warnings or errors
-2. Verify your Express routes work without express-auto-swagger
-3. Test the OpenAPI JSON endpoint directly
-4. Review the examples for similar usage patterns
+## Testing the API
 
-## Next Steps
+### Create a User
+```bash
+curl -X POST http://localhost:3000/api/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"John Doe","email":"john@example.com","age":30}'
+```
 
-After trying these examples:
-1. Integrate express-auto-swagger into your own Express application
-2. Customize the configuration for your needs
-3. Explore the advanced features like registry access
-4. Consider adding request/response schemas for richer documentation
+### Get All Users
+```bash
+curl http://localhost:3000/api/users
+```
+
+### Login
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"john@example.com","password":"password123"}'
+```
+
+## How It Works
+
+1. **Initialize auto-swagger** with models directory
+2. **Import route files** (each exports an Express Router)
+3. **Bind models** to routers using `swagger.bindModel()`
+4. **Mount routers** to the app with `app.use()`
+5. **Auto-swagger automatically**:
+   - Discovers all routes
+   - Groups them by base path
+   - Applies model schemas to POST/PUT/PATCH
+   - Generates OpenAPI specification
+   - Serves Swagger UI
+
+## Notes
+
+- Models use standard OpenAPI 3.0 schema format
+- Controllers contain mock data for demonstration
+- In production, replace mock data with database calls
+- Add authentication middleware as needed
+- Customize error handling for your needs

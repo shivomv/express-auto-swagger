@@ -25,14 +25,16 @@ function normalizePath(basePath, routePath) {
 }
 
 /**
- * Route registry to store discovered routes
+ * Route registry to store discovered routes with grouping support
  */
 class RouteRegistry {
     constructor() {
         this.routes = [];
+        this.routeGroups = {}; // Store routes grouped by router/tag
+        this.models = {}; // Store model schemas
     }
 
-    addRoute(method, path) {
+    addRoute(method, path, options = {}) {
         try {
             // Validate inputs
             if (!method || typeof method !== 'string') {
@@ -52,23 +54,55 @@ class RouteRegistry {
             );
 
             if (!existingRoute) {
-                this.routes.push({
+                const route = {
                     method: method.toUpperCase(),
                     path: pathStr,
-                    originalPath: pathStr
-                });
+                    originalPath: pathStr,
+                    group: options.group || 'default',
+                    routerPath: options.routerPath || null,
+                    model: options.model || null,
+                    tags: options.tags || []
+                };
+                
+                this.routes.push(route);
+                
+                // Group routes by their group/tag
+                if (!this.routeGroups[route.group]) {
+                    this.routeGroups[route.group] = [];
+                }
+                this.routeGroups[route.group].push(route);
             }
         } catch (error) {
             console.warn(`express-auto-swagger: Failed to add route to registry:`, error.message);
         }
     }
 
+    addModel(name, schema) {
+        try {
+            if (!name || typeof name !== 'string') {
+                throw new Error('Model name must be a non-empty string');
+            }
+            this.models[name] = schema;
+        } catch (error) {
+            console.warn(`express-auto-swagger: Failed to add model:`, error.message);
+        }
+    }
+
+    getModel(name) {
+        return this.models[name] || null;
+    }
+
     getRoutes() {
         return [...this.routes]; // Return a copy to prevent external modification
     }
 
+    getRouteGroups() {
+        return { ...this.routeGroups };
+    }
+
     clear() {
         this.routes = [];
+        this.routeGroups = {};
     }
 
     // Additional utility methods for error handling
@@ -106,8 +140,10 @@ function createRouteInterceptor(app, registry, config) {
     express.Router = function(options) {
         const router = originalRouter.call(this, options);
         
-        // Initialize route tracking
+        // Initialize route tracking with metadata
         router._autoSwaggerRoutes = [];
+        router._autoSwaggerGroup = null;
+        router._autoSwaggerModel = null;
         
         // Intercept router methods
         httpMethods.forEach(method => {
@@ -142,7 +178,8 @@ function createRouteInterceptor(app, registry, config) {
                                 router._autoSwaggerRoutes.push({
                                     method: method,
                                     path: path,
-                                    timestamp: Date.now()
+                                    timestamp: Date.now(),
+                                    model: router._autoSwaggerModel
                                 });
                             }
                         }
@@ -169,7 +206,8 @@ function createRouteInterceptor(app, registry, config) {
                             router._autoSwaggerRoutes.push({
                                 method: route.method,
                                 path: fullPath,
-                                timestamp: Date.now()
+                                timestamp: Date.now(),
+                                model: route.model || middleware._autoSwaggerModel
                             });
                         });
                     }
@@ -192,11 +230,17 @@ function createRouteInterceptor(app, registry, config) {
             middlewares.forEach(middleware => {
                 if (middleware && middleware._autoSwaggerRoutes) {
                     const basePath = typeof path === 'string' ? path : '';
+                    const groupName = middleware._autoSwaggerGroup || extractGroupFromPath(basePath);
                     
                     // Register all routes from this router with the base path
                     middleware._autoSwaggerRoutes.forEach(route => {
                         const fullPath = normalizePath(basePath, route.path);
-                        registry.addRoute(route.method, fullPath);
+                        registry.addRoute(route.method, fullPath, {
+                            group: groupName,
+                            routerPath: basePath,
+                            model: route.model,
+                            tags: [groupName]
+                        });
                     });
                 }
             });
@@ -237,12 +281,20 @@ function createRouteInterceptor(app, registry, config) {
                             path.endsWith(' fn');
                             
                         if (!shouldSkip) {
-                            // Register the route in our registry
-                            registry.addRoute(method, path);
+                            // Register the route in our registry (direct app routes)
+                            registry.addRoute(method, path, {
+                                group: 'Direct Routes',
+                                routerPath: null,
+                                tags: ['Direct Routes']
+                            });
                         }
                     } else if (path instanceof RegExp) {
                         // Handle regex paths - convert to string representation
-                        registry.addRoute(method, path.toString());
+                        registry.addRoute(method, path.toString(), {
+                            group: 'Direct Routes',
+                            routerPath: null,
+                            tags: ['Direct Routes']
+                        });
                     }
                     // Skip registration for invalid paths (arrays, functions, etc.)
                 } catch (error) {
@@ -262,6 +314,20 @@ function createRouteInterceptor(app, registry, config) {
     });
 
     return { originalMethods, originalRouterMethods };
+}
+
+/**
+ * Extract group name from router path
+ */
+function extractGroupFromPath(path) {
+    if (!path || path === '/') return 'default';
+    
+    // Remove leading/trailing slashes and get first segment
+    const segments = path.replace(/^\/|\/$/g, '').split('/');
+    const firstSegment = segments[0] || 'default';
+    
+    // Capitalize first letter
+    return firstSegment.charAt(0).toUpperCase() + firstSegment.slice(1);
 }
 
 /**
@@ -301,7 +367,9 @@ function createConfig(options = {}) {
             title: opts.title || 'API Documentation',
             version: opts.version || '1.0.0',
             docsPath: docsPath.startsWith('/') ? docsPath : '/' + docsPath,
-            jsonPath: jsonPath.startsWith('/') ? jsonPath : '/' + jsonPath
+            jsonPath: jsonPath.startsWith('/') ? jsonPath : '/' + jsonPath,
+            security: opts.security || null,
+            servers: opts.servers || []
         };
 
         // Validate paths don't conflict
@@ -319,15 +387,17 @@ function createConfig(options = {}) {
             title: 'API Documentation',
             version: '1.0.0',
             docsPath: '/docs',
-            jsonPath: '/openapi.json'
+            jsonPath: '/openapi.json',
+            security: null,
+            servers: []
         };
     }
 }
 
 /**
- * Transform routes into OpenAPI paths object
+ * Transform routes into OpenAPI paths object with model support
  */
-function transformRoutesToPaths(routes) {
+function transformRoutesToPaths(routes, registry) {
     const paths = {};
 
     if (!Array.isArray(routes)) {
@@ -342,7 +412,7 @@ function transformRoutesToPaths(routes) {
                 return;
             }
 
-            const { method, path } = route;
+            const { method, path, tags, model } = route;
 
             if (!method || !path) {
                 console.warn(`express-auto-swagger: Route missing method or path at index ${index}:`, route);
@@ -366,6 +436,7 @@ function transformRoutesToPaths(routes) {
             // Create operation object
             const operation = {
                 summary: `${method} ${path}`,
+                tags: tags || [],
                 responses: {
                     '200': {
                         description: 'Success'
@@ -379,17 +450,52 @@ function transformRoutesToPaths(routes) {
                 }
             };
 
+            // Get model schema if available
+            let modelSchema = null;
+            if (model && registry) {
+                modelSchema = registry.getModel(model);
+            }
+
             // Add request body for methods that typically have one
             if (['post', 'put', 'patch'].includes(lowerMethod)) {
-                operation.requestBody = {
-                    description: 'Request body',
-                    required: true,
+                if (modelSchema) {
+                    // Use model schema if available
+                    operation.requestBody = {
+                        description: `${model || 'Request'} body`,
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: modelSchema
+                            }
+                        }
+                    };
+                } else {
+                    // Fallback to auto-generated schema
+                    operation.requestBody = {
+                        description: 'Request body',
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: generateSchemaFromPath(path, lowerMethod),
+                                    example: generateExampleFromPath(path, lowerMethod)
+                                }
+                            }
+                        }
+                    };
+                }
+            }
+
+            // Add response schema for GET requests
+            if (lowerMethod === 'get' && modelSchema) {
+                operation.responses['200'] = {
+                    description: 'Success',
                     content: {
                         'application/json': {
-                            schema: {
-                                type: 'object',
-                                properties: generateSchemaFromPath(path, lowerMethod),
-                                example: generateExampleFromPath(path, lowerMethod)
+                            schema: path.includes(':') ? modelSchema : {
+                                type: 'array',
+                                items: modelSchema
                             }
                         }
                     }
@@ -416,7 +522,7 @@ function transformRoutesToPaths(routes) {
             }
 
             // Add query parameters for GET requests
-            if (lowerMethod === 'get' && (path.includes('search') || path.includes('list') || path === '/users' || path === '/posts')) {
+            if (lowerMethod === 'get' && (path.includes('search') || path.includes('list') || !path.includes(':'))) {
                 if (!operation.parameters) operation.parameters = [];
                 
                 // Add common query parameters
@@ -473,9 +579,23 @@ function generateSchemaFromPath(path, method) {
             properties.title = { type: 'string', description: 'Post title' };
             properties.content = { type: 'string', description: 'Post content' };
         }
+    } else if (path.includes('/products')) {
+        if (method === 'post') {
+            properties.name = { type: 'string', description: 'Product name' };
+            properties.price = { type: 'number', format: 'float', description: 'Product price' };
+            properties.category = { type: 'string', description: 'Product category' };
+        } else if (method === 'put' || method === 'patch') {
+            properties.name = { type: 'string', description: 'Product name' };
+            properties.price = { type: 'number', format: 'float', description: 'Product price' };
+        }
     } else if (path.includes('/auth/login')) {
         properties.username = { type: 'string', description: 'Username or email' };
         properties.password = { type: 'string', format: 'password', description: 'User password' };
+    } else if (path.includes('/auth/register')) {
+        properties.name = { type: 'string', description: 'User full name' };
+        properties.email = { type: 'string', format: 'email', description: 'User email address' };
+        properties.password = { type: 'string', format: 'password', description: 'User password' };
+        properties.age = { type: 'integer', minimum: 0, description: 'User age (optional)' };
     } else {
         // Generic properties for unknown endpoints
         properties.data = { type: 'object', description: 'Request data' };
@@ -526,9 +646,9 @@ function generateExampleFromPath(path, method) {
 }
 
 /**
- * Generate OpenAPI 3.0 specification from routes and config
+ * Generate OpenAPI 3.0 specification from routes and config with model support
  */
-function generateOpenAPISpec(routes, config) {
+function generateOpenAPISpec(routes, config, registry) {
     try {
         // Validate inputs
         if (!config || typeof config !== 'object') {
@@ -547,8 +667,70 @@ function generateOpenAPISpec(routes, config) {
                 version: config.version || '1.0.0',
                 description: 'API documentation generated automatically by express-auto-swagger'
             },
-            paths: transformRoutesToPaths(routes)
+            paths: transformRoutesToPaths(routes, registry),
+            tags: generateTags(routes),
+            components: {
+                schemas: registry ? registry.models : {},
+                securitySchemes: {}
+            }
         };
+
+        // Add servers if configured
+        if (config.servers && config.servers.length > 0) {
+            spec.servers = config.servers;
+        }
+
+        // Add security schemes if configured
+        if (config.security) {
+            if (config.security.jwt || config.security.bearer) {
+                spec.components.securitySchemes.BearerAuth = {
+                    type: 'http',
+                    scheme: 'bearer',
+                    bearerFormat: 'JWT',
+                    description: 'Enter your JWT token'
+                };
+                spec.security = [{ BearerAuth: [] }];
+            }
+            
+            if (config.security.apiKey) {
+                spec.components.securitySchemes.ApiKeyAuth = {
+                    type: 'apiKey',
+                    in: config.security.apiKey.in || 'header',
+                    name: config.security.apiKey.name || 'X-API-Key',
+                    description: 'API Key for authentication'
+                };
+                if (!spec.security) spec.security = [];
+                spec.security.push({ ApiKeyAuth: [] });
+            }
+
+            if (config.security.basic) {
+                spec.components.securitySchemes.BasicAuth = {
+                    type: 'http',
+                    scheme: 'basic',
+                    description: 'Basic HTTP authentication'
+                };
+                if (!spec.security) spec.security = [];
+                spec.security.push({ BasicAuth: [] });
+            }
+
+            if (config.security.oauth2) {
+                spec.components.securitySchemes.OAuth2 = {
+                    type: 'oauth2',
+                    flows: config.security.oauth2.flows || {
+                        authorizationCode: {
+                            authorizationUrl: 'https://example.com/oauth/authorize',
+                            tokenUrl: 'https://example.com/oauth/token',
+                            scopes: {
+                                read: 'Read access',
+                                write: 'Write access'
+                            }
+                        }
+                    }
+                };
+                if (!spec.security) spec.security = [];
+                spec.security.push({ OAuth2: [] });
+            }
+        }
 
         // Validate the generated spec has required fields
         if (!config.title || !config.version) {
@@ -573,13 +755,31 @@ function generateOpenAPISpec(routes, config) {
 }
 
 /**
+ * Generate tags from routes for grouping
+ */
+function generateTags(routes) {
+    const tagSet = new Set();
+    
+    routes.forEach(route => {
+        if (route.tags && Array.isArray(route.tags)) {
+            route.tags.forEach(tag => tagSet.add(tag));
+        }
+    });
+    
+    return Array.from(tagSet).map(tag => ({
+        name: tag,
+        description: `${tag} endpoints`
+    }));
+}
+
+/**
  * Create JSON endpoint that serves OpenAPI specification
  */
 function createJsonEndpoint(app, registry, config) {
-    app.get(config.jsonPath, (req, res) => {
+    app.get(config.jsonPath, (_req, res) => {
         try {
             const routes = registry.getRoutes();
-            const spec = generateOpenAPISpec(routes, config);
+            const spec = generateOpenAPISpec(routes, config, registry);
             res.json(spec);
         } catch (error) {
             res.status(500).json({
@@ -626,6 +826,54 @@ function createSwaggerUIEndpoint(app, config) {
 }
 
 /**
+ * Load models from a directory
+ */
+function loadModels(modelsPath, registry) {
+    try {
+        const fs = require('fs');
+        const path = require('path');
+        
+        if (!fs.existsSync(modelsPath)) {
+            console.warn(`express-auto-swagger: Models directory not found: ${modelsPath}`);
+            return;
+        }
+
+        const files = fs.readdirSync(modelsPath);
+        
+        files.forEach(file => {
+            if (file.endsWith('.js') || file.endsWith('.json')) {
+                try {
+                    const modelPath = path.join(modelsPath, file);
+                    const modelName = path.basename(file, path.extname(file));
+                    
+                    // Load the model
+                    const modelModule = require(modelPath);
+                    
+                    // Support different export formats
+                    let schema = null;
+                    if (modelModule.schema) {
+                        schema = modelModule.schema;
+                    } else if (modelModule.default && modelModule.default.schema) {
+                        schema = modelModule.default.schema;
+                    } else if (typeof modelModule === 'object' && modelModule.type) {
+                        schema = modelModule;
+                    }
+                    
+                    if (schema) {
+                        registry.addModel(modelName, schema);
+                        console.log(`express-auto-swagger: Loaded model "${modelName}"`);
+                    }
+                } catch (error) {
+                    console.warn(`express-auto-swagger: Failed to load model ${file}:`, error.message);
+                }
+            }
+        });
+    } catch (error) {
+        console.warn('express-auto-swagger: Failed to load models:', error.message);
+    }
+}
+
+/**
  * Main autoSwagger function that orchestrates all components
  * @param {Object} app - Express application instance
  * @param {Object} options - Configuration options
@@ -633,6 +881,14 @@ function createSwaggerUIEndpoint(app, config) {
  * @param {string} options.version - API version (default: "1.0.0")
  * @param {string} options.docsPath - Swagger UI path (default: "/docs")
  * @param {string} options.jsonPath - OpenAPI JSON path (default: "/openapi.json")
+ * @param {string} options.modelsPath - Path to models directory (optional)
+ * @param {Object} options.security - Security configuration (optional)
+ * @param {boolean} options.security.jwt - Enable JWT Bearer authentication
+ * @param {boolean} options.security.bearer - Enable Bearer token authentication
+ * @param {Object} options.security.apiKey - API Key configuration
+ * @param {boolean} options.security.basic - Enable Basic authentication
+ * @param {Object} options.security.oauth2 - OAuth2 configuration
+ * @param {Array} options.servers - Server URLs for the API
  * @returns {Object} - Registry and configuration for advanced usage
  */
 function autoSwagger(app, options = {}) {
@@ -651,6 +907,11 @@ function autoSwagger(app, options = {}) {
     // Create route registry
     const registry = new RouteRegistry();
 
+    // Load models if modelsPath is provided
+    if (options.modelsPath) {
+        loadModels(options.modelsPath, registry);
+    }
+
     // Create documentation endpoints BEFORE setting up route interception
     // This prevents the internal documentation routes from being captured
     createJsonEndpoint(app, registry, config);
@@ -659,12 +920,32 @@ function autoSwagger(app, options = {}) {
     // Set up route interception AFTER documentation endpoints are created
     createRouteInterceptor(app, registry, config);
 
+    // Helper to bind model to router
+    const bindModel = (router, modelName) => {
+        if (router && router._autoSwaggerModel === undefined) {
+            router._autoSwaggerModel = modelName;
+        }
+        return router;
+    };
+
+    // Helper to set router group name
+    const setGroup = (router, groupName) => {
+        if (router && router._autoSwaggerGroup === undefined) {
+            router._autoSwaggerGroup = groupName;
+        }
+        return router;
+    };
+
     // Return registry and config for advanced usage
     return {
         registry,
         config,
         getRoutes: () => registry.getRoutes(),
-        getSpec: () => generateOpenAPISpec(registry.getRoutes(), config)
+        getRouteGroups: () => registry.getRouteGroups(),
+        getSpec: () => generateOpenAPISpec(registry.getRoutes(), config, registry),
+        addModel: (name, schema) => registry.addModel(name, schema),
+        bindModel,
+        setGroup
     };
 }
 
@@ -677,3 +958,5 @@ module.exports.transformRoutesToPaths = transformRoutesToPaths;
 module.exports.createJsonEndpoint = createJsonEndpoint;
 module.exports.createSwaggerUIEndpoint = createSwaggerUIEndpoint;
 module.exports.normalizePath = normalizePath;
+module.exports.loadModels = loadModels;
+module.exports.extractGroupFromPath = extractGroupFromPath;

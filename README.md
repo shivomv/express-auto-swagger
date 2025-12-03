@@ -16,6 +16,10 @@ Automatically generate OpenAPI 3.0 specifications and serve Swagger UI for Expre
 - 🎛️ **Configurable** - Customize titles, versions, and endpoint paths
 - 🛡️ **Error Resilient** - Graceful handling of edge cases
 - 📦 **Lightweight** - Minimal dependencies and overhead
+- 🏷️ **Route Grouping** - Automatically groups routes by router
+- 📋 **Model Support** - Auto-load models for accurate request/response schemas
+- 🔗 **Direct & Router Routes** - Supports both app.get() and router-based routes
+- 🎯 **Smart Schema Generation** - Automatically generates schemas from models
 
 ## 🚀 Quick Start
 
@@ -65,11 +69,53 @@ That's it! Your API documentation is now available at:
 ### Configuration Options
 
 ```javascript
-const result = autoSwagger(app, {
-    title: 'My API',           // API title (default: "API Documentation")
-    version: '1.0.0',          // API version (default: "1.0.0")
-    docsPath: '/api-docs',     // Swagger UI path (default: "/docs")
-    jsonPath: '/openapi.json'  // OpenAPI JSON path (default: "/openapi.json")
+const path = require('path');
+
+const swagger = autoSwagger(app, {
+    title: 'My API',                              // API title (default: "API Documentation")
+    version: '1.0.0',                             // API version (default: "1.0.0")
+    docsPath: '/api-docs',                        // Swagger UI path (default: "/docs")
+    jsonPath: '/openapi.json',                    // OpenAPI JSON path (default: "/openapi.json")
+    modelsPath: path.join(__dirname, 'models'),   // Path to models directory (optional)
+    
+    // Security configuration (optional)
+    security: {
+        jwt: true,                                // Enable JWT Bearer authentication
+        // OR
+        bearer: true,                             // Enable Bearer token authentication
+        // OR
+        apiKey: {                                 // Enable API Key authentication
+            in: 'header',                         // 'header', 'query', or 'cookie'
+            name: 'X-API-Key'                     // Header/query parameter name
+        },
+        // OR
+        basic: true,                              // Enable Basic authentication
+        // OR
+        oauth2: {                                 // Enable OAuth2
+            flows: {
+                authorizationCode: {
+                    authorizationUrl: 'https://example.com/oauth/authorize',
+                    tokenUrl: 'https://example.com/oauth/token',
+                    scopes: {
+                        read: 'Read access',
+                        write: 'Write access'
+                    }
+                }
+            }
+        }
+    },
+    
+    // Server URLs (optional)
+    servers: [
+        {
+            url: 'http://localhost:3000',
+            description: 'Development server'
+        },
+        {
+            url: 'https://api.example.com',
+            description: 'Production server'
+        }
+    ]
 });
 ```
 
@@ -86,11 +132,27 @@ console.log(swagger.config);
 // Get all discovered routes
 console.log(swagger.getRoutes());
 
+// Get routes grouped by router/tag
+console.log(swagger.getRouteGroups());
+
 // Get generated OpenAPI specification
 console.log(swagger.getSpec());
 
-// Access the route registry directly
-swagger.registry.addRoute('GET', '/custom-route');
+// Add custom models programmatically
+swagger.addModel('CustomModel', {
+    type: 'object',
+    properties: {
+        id: { type: 'integer' },
+        name: { type: 'string' }
+    }
+});
+
+// Bind a model to a router
+const userRouter = express.Router();
+swagger.bindModel(userRouter, 'User');
+
+// Set custom group name for a router
+swagger.setGroup(userRouter, 'User Management');
 ```
 
 ### Route Parameter Detection
@@ -180,31 +242,180 @@ app.listen(3000, () => {
 });
 ```
 
-### API Versioning
+### Router-Based Routes with Models
+
+```javascript
+const express = require('express');
+const path = require('path');
+const autoSwagger = require('express-auto-swagger');
+
+const app = express();
+app.use(express.json());
+
+// Initialize with models directory
+const swagger = autoSwagger(app, {
+    title: 'My API',
+    version: '1.0.0',
+    modelsPath: path.join(__dirname, 'models')
+});
+
+// Create a router and bind a model to it
+const userRouter = express.Router();
+swagger.bindModel(userRouter, 'User');
+swagger.setGroup(userRouter, 'User Management');
+
+// Define routes - they will automatically use the User model schema
+userRouter.get('/', (req, res) => res.json(users));
+userRouter.post('/', (req, res) => res.status(201).json(newUser));
+userRouter.get('/:id', (req, res) => res.json(user));
+userRouter.put('/:id', (req, res) => res.json(updatedUser));
+userRouter.delete('/:id', (req, res) => res.status(204).send());
+
+// Mount the router
+app.use('/api/users', userRouter);
+
+app.listen(3000);
+```
+
+### Model Definition
+
+Create a model file in your models directory (e.g., `models/User.js`):
+
+```javascript
+module.exports = {
+    schema: {
+        type: 'object',
+        required: ['name', 'email'],
+        properties: {
+            id: {
+                type: 'integer',
+                description: 'User ID',
+                example: 1
+            },
+            name: {
+                type: 'string',
+                description: 'User full name',
+                minLength: 2,
+                maxLength: 100,
+                example: 'John Doe'
+            },
+            email: {
+                type: 'string',
+                format: 'email',
+                description: 'User email address',
+                example: 'john.doe@example.com'
+            },
+            age: {
+                type: 'integer',
+                minimum: 0,
+                maximum: 150,
+                description: 'User age',
+                example: 30
+            }
+        }
+    }
+};
+```
+
+### Direct App Routes (Without Router)
 
 ```javascript
 const express = require('express');
 const autoSwagger = require('express-auto-swagger');
 
 const app = express();
+app.use(express.json());
 
-autoSwagger(app, {
-    title: 'Versioned API',
-    version: '1.0.0'
+const swagger = autoSwagger(app);
+
+// Direct routes on app - automatically grouped as "Direct Routes"
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok' });
 });
 
-// Version 1
-const v1Router = express.Router();
-v1Router.get('/users', (req, res) => res.json({ version: 'v1', users: [] }));
-app.use('/api/v1', v1Router);
-
-// Version 2
-const v2Router = express.Router();
-v2Router.get('/users', (req, res) => res.json({ version: 'v2', users: [] }));
-app.use('/api/v2', v2Router);
+app.post('/auth/login', (req, res) => {
+    res.json({ token: 'jwt-token' });
+});
 
 app.listen(3000);
 ```
+
+### Programmatic Model Registration
+
+```javascript
+const swagger = autoSwagger(app);
+
+// Add models programmatically
+swagger.addModel('LoginRequest', {
+    type: 'object',
+    required: ['username', 'password'],
+    properties: {
+        username: { type: 'string', example: 'user@example.com' },
+        password: { type: 'string', format: 'password', example: 'password123' }
+    }
+});
+
+swagger.addModel('LoginResponse', {
+    type: 'object',
+    properties: {
+        token: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
+        user: { $ref: '#/components/schemas/User' }
+    }
+});
+```
+
+### JWT Authentication Setup
+
+```javascript
+const express = require('express');
+const autoSwagger = require('express-auto-swagger');
+
+const app = express();
+app.use(express.json());
+
+// Initialize with JWT authentication
+const swagger = autoSwagger(app, {
+    title: 'Secure API',
+    version: '1.0.0',
+    security: {
+        jwt: true  // Adds JWT Bearer token authentication to Swagger UI
+    }
+});
+
+// JWT middleware (example)
+const authenticateJWT = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    const token = authHeader.substring(7);
+    // Verify token here (use jsonwebtoken library)
+    // jwt.verify(token, SECRET_KEY, (err, user) => { ... });
+    
+    next();
+};
+
+// Public route
+app.post('/auth/login', (req, res) => {
+    // Validate credentials and generate token
+    const token = 'your-jwt-token';
+    res.json({ token });
+});
+
+// Protected routes
+app.use('/api/users', authenticateJWT, userRoutes);
+
+app.listen(3000);
+```
+
+**Using JWT in Swagger UI:**
+1. Open Swagger UI at `/docs`
+2. Click the "Authorize" button (🔓 lock icon)
+3. Enter your JWT token (without "Bearer" prefix)
+4. Click "Authorize" and "Close"
+5. All requests will now include the Authorization header
 
 ## 🔧 API Reference
 
@@ -221,12 +432,17 @@ Initializes express-auto-swagger for the given Express application.
 - `version` (string) - API version (default: "1.0.0")
 - `docsPath` (string) - Swagger UI endpoint path (default: "/docs")
 - `jsonPath` (string) - OpenAPI JSON endpoint path (default: "/openapi.json")
+- `modelsPath` (string) - Path to models directory for auto-loading schemas (optional)
 
 **Returns:**
 - `registry` - Route registry instance
 - `config` - Resolved configuration object
 - `getRoutes()` - Function to get all discovered routes
+- `getRouteGroups()` - Function to get routes grouped by router/tag
 - `getSpec()` - Function to get the generated OpenAPI specification
+- `addModel(name, schema)` - Function to add a model schema programmatically
+- `bindModel(router, modelName)` - Function to bind a model to a router
+- `setGroup(router, groupName)` - Function to set a custom group name for a router
 
 ### Error Handling
 

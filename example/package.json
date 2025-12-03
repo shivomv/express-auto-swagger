@@ -1,14 +1,11 @@
 {
   "name": "express-auto-swagger-example",
-  "version": "1.0.0",
-  "description": "Example applications demonstrating express-auto-swagger usage",
-  "main": "app.js",
+  "version": "2.0.0",
+  "description": "Realistic Express.js application demonstrating express-auto-swagger with MVC pattern",
+  "main": "realistic-app.js",
   "scripts": {
-    "start": "node app.js",
-    "basic": "node app.js",
-    "advanced": "node advanced-example.js",
-    "minimal": "node minimal-example.js",
-    "dev": "nodemon app.js"
+    "start": "node realistic-app.js",
+    "dev": "nodemon realistic-app.js"
   },
   "dependencies": {
     "express": "^4.18.0",
@@ -22,6 +19,8 @@
     "swagger",
     "openapi",
     "example",
+    "mvc",
+    "rest-api",
     "documentation"
   ]
 }
